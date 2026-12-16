@@ -7,7 +7,7 @@ Automate Application Deployment to Kubernetes with Zero Manual Overhead
 ## 📊 Architecture Overview
 
 This platform empowers users to deploy applications to a Kubernetes cluster automatically—directly from their GitHub repositories. With seamless GitHub Actions workflows and GitOps synchronization via ArgoCD, application updates are continuously delivered and deployed without manual intervention.
-
+![Architecture](docs/auto-deploy.jpg)
 ---
 
 ## 🚀 Workflow
@@ -117,6 +117,30 @@ If your app runs successfully, you’re ready for CI/CD!
 
 ### 📥 Import User Repository Workflow
 
+```text
+FastAPI triggers workflow with original repository URL
+                         |
+                         v
+           Checkout managed template repository
+                         |
+                         v
+           Clone original repository into user-repo/
+                         |
+                         v
+    Remove old files, keeping .git, .github and README.md
+                         |
+                         v
+       Copy source files; exclude source .git/.github
+                         |
+                         v
+       Commit imported changes and push to main
+                         |
+                         v
+          Workflow completes -> triggers pipeline 2
+```
+
+FastAPI triggers this workflow for the initial import and when it receives a push webhook from the original repository. The import preserves the managed repository's GitHub workflows.
+
 `.github/workflows/import-user-repo.yml`
 
 ```yaml
@@ -164,12 +188,44 @@ jobs:
 
 ---
 
-### ⚙️ Build & Deploy Workflow
+### ⚙️ Build Workflow
 
-`.github/workflows/build-and-deploy.yml`
+```text
+Import workflow completes (success or failure)
+                         |
+                         v
+            Checkout managed repository
+                         |
+                         v
+           Construct Docker Hub image name
+                         |
+                         v
+    Detect Node / Python / Java / existing Dockerfile
+                         |
+                         +-- Unknown -> fail
+                         v
+    Run language-specific install and tests, if applicable
+                         |
+                         v
+    Generate Dockerfile for Node / Python / Java
+                         |
+                         v
+             Authenticate to Docker Hub
+                         |
+                         v
+    Build image tagged :latest and :<commit-sha>
+                         |
+                         v
+         Push only :<commit-sha> to Docker Hub
+
+```
+
+
+
+`.github/workflows/build.yml`
 
 ```yaml
-name: Build & Deploy
+name: Build 
 
 on:
   workflow_run:
